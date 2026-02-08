@@ -1,0 +1,61 @@
+services:
+  # MongoDB Database
+  - type: pserv
+    name: taskmanager-mongodb
+    env: docker
+    dockerfilePath: ./Dockerfile.mongo
+    disk:
+      name: mongodb-data
+      mountPath: /data/db
+      sizeGB: 1
+
+  # Backend API Server
+  - type: web
+    name: taskmanager-backend
+    env: node
+    region: frankfurt
+    buildCommand: cd server && npm install && npm run build
+    startCommand: cd server && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGO_URI
+        fromService:
+          type: pserv
+          name: taskmanager-mongodb
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: EMAIL_HOST
+        value: smtp.gmail.com
+      - key: EMAIL_PORT
+        value: 587
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASS
+        sync: false
+      - key: CLIENT_URL
+        fromService:
+          type: web
+          name: taskmanager-frontend
+          property: url
+
+  # Frontend Next.js Application
+  - type: web
+    name: taskmanager-frontend
+    env: node
+    region: frankfurt
+    buildCommand: cd client && npm install && npm run build
+    startCommand: cd client && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        fromService:
+          type: web
+          name: taskmanager-backend
+          property: url
